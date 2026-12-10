@@ -53,7 +53,7 @@ python tools/build_campus.py campus_raw.json campus.json
 
 ## How it was built
 
-Planned with Claude Opus, coded by Claude Sonnet, then reviewed and tested in the browser.
+Planned by Saket Muppidi and coded by Claude.
 
 ## Credits
 
