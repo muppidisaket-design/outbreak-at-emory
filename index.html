@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbreak at Emory</title>
+<meta name="claude:search" content="An interactive epidemic simulator on a top-down map of the real Emory campus in Atlanta. Six hundred first-year students walk the actual footpaths between their dorms, classes, dining halls, the library and Eagle Row through a sixteen-week spring semester with sliders for masks, vaccination, testing, isolation housing, parties and free food. A semester chart shows the true curve against the campus dashboard, and bars show which settings spread it most. An unofficial student project, not affiliated with Emory University.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday science toy, a real epidemic model told with campus jokes
+   IDEA the Emory campus plan from an admissions brochure, come alive: marble, red-tile roofs, lawns, people
+   PICTURE the real campus footprint with every first-year a moving dot, magenta when sick; the semester curve beneath
+   COLOUR white page, lawn green field, marble stone, terracotta roofs, magenta for sick, teal for recovered, navy ink
+   TYPE Instrument Sans 700 display + Instrument Sans text
+   LAYOUT title and live figures on top; map left, start chips, scenarios and sliders right; semester chart beside the spread bars; news log. Phone: title, figures, map, slim sticky bar, controls, charts */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1210);--ink:light-dark(#14203a,#eef1f4);--mute:light-dark(#5b6475,#a2abb6);--rule:light-dark(#dfe3e8,#27302d);--lawn:light-dark(#9fcb7c,#1c3a26);--lawn2:light-dark(#86b866,#163020);--grass:light-dark(#abd388,#21452d);--wood:light-dark(#5f9a53,#143320);--pitch:light-dark(#8ec86f,#1a4a2a);--water:light-dark(#9ccbe0,#1b3a4d);--road:light-dark(#d8dadd,#3a403f);--roadEdge:light-dark(#c4c8cc,#2c3231);--tree:light-dark(#4f9147,#2c5a32);--treeHi:light-dark(#6fae5c,#3c7442);--shade:light-dark(#3c6e35,#0e1f13);--stone:light-dark(#efe8dc,#2b2f33);--marble:light-dark(#f7f3ea,#3a3f44);--warm:light-dark(#ead9bd,#4a4136);--rose:light-dark(#d9a79c,#7a4a46);--pk:light-dark(#b4b6ba,#202526);--stoneEdge:light-dark(#d6ccbb,#3b4045);--path:light-dark(#e9e0cf,#3b3f36);--roof:light-dark(#b9472d,#8a3523);--ridge:light-dark(#8f3320,#5f2316);--sus:light-dark(#22325a,#c9d3ea);--sick:light-dark(#e0115f,#ff4d8d);--rec:light-dark(#178a8f,#3cc7c9);--night:light-dark(#0b1633,#000000);--pollen:light-dark(#e6cf3a,#a8942a);--band:light-dark(#eef1f5,#18201d);--band2:light-dark(#e3e8ee,#202a26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 40px;align-items:end;padding-bottom:22px;border-bottom:2px solid var(--ink)}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.025em;margin:0;font-weight:700;text-wrap:balance}
+.top p{margin:8px 0 0;color:var(--mute);max-width:54ch}
+@media(min-width:1100px){.top{grid-template-columns:minmax(360px,1fr) auto}}
+.figs{display:flex;flex-wrap:wrap;gap:8px 28px}
+.figs div{display:flex;flex-direction:column}
+.figs b{font-size:clamp(24px,2.6vw,32px);line-height:1.05;font-weight:700;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figs .hot b{font-size:clamp(38px,4.6vw,56px);color:var(--sick)}
+.figs span{font-size:14px;color:var(--mute);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px}
+.chip{font-size:14px;line-height:1.2;padding:6px 12px;border-radius:999px;border:1px dashed var(--rule);color:var(--mute);font-variant-numeric:tabular-nums}
+.chip.on{background:var(--ink);color:var(--bg);border:1px solid var(--ink);font-weight:600}
+.slim{display:none}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:36px;padding-top:20px}
+.left{position:sticky;top:12px;align-self:start}
+.map{width:min(100%,max(300px,calc((100svh - 200px)*var(--ar,1))));margin:0 auto}
+.map{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--lawn)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.err{position:absolute;inset:0;margin:0;padding:24px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;color:var(--ink);background:var(--stone)}
+.err[hidden],.tip[hidden]{display:none}
+.tip{position:absolute;z-index:3;pointer-events:none;max-width:240px;padding:8px 10px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35}
+.tip b{display:block}
+.news{margin:10px 0 0;font-weight:600;min-height:3.1em}
+.play{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
+button{font:600 15px "Instrument Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sick);outline-offset:2px}
+#pp{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:92px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:44px;padding:0 10px}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-left:auto}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+h2{font-size:21px;line-height:1.2;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+.sub{margin:0 0 12px;color:var(--mute);font-size:15px}
+.side h2+.sub{margin-bottom:12px}
+.starts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.starts button{padding:6px 8px;line-height:1.2;min-height:48px;font-size:14px}
+.starts button[aria-pressed=true],.presets button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:26px}
+.presets button{text-align:left;padding:8px 12px;line-height:1.25;min-height:56px}
+.presets small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.grp{border-top:2px solid var(--ink);padding-top:14px;margin-bottom:24px}
+.ctl{display:flex;justify-content:space-between;gap:10px;font-weight:600;margin-top:12px}
+.ctl output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{margin:0;font-size:14px;color:var(--mute);min-height:1.5em}
+input[type=range]{--p:50%;--c:var(--ink);width:100%;height:28px;margin:2px 0 0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--p),var(--rule) var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rule)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--c)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--bg);border:3px solid var(--c)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--c)}
+.react input[type=range]{--c:var(--rec)}
+.chaos input[type=range]{--c:var(--sick)}
+.charts .wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px 40px;border-top:1px solid var(--rule);padding-top:26px}
+.fig{position:relative;height:290px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px "Instrument Sans",system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg text.bl{stroke:none}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:14px;color:var(--mute)}
+.lg i{display:inline-block;width:12px;height:10px;margin-right:5px;border-radius:2px;vertical-align:-1px}
+.lg i.ln{height:0;border-top:2px solid var(--ink);border-radius:0;vertical-align:3px}
+.lg i.ds{height:0;border-top:2px dashed var(--ink);border-radius:0;vertical-align:3px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+.bar b{font-weight:600}
+.bar span{font-variant-numeric:tabular-nums;color:var(--mute);text-align:right;white-space:nowrap}
+.bar div{grid-column:1/-1;height:10px;border-radius:3px;background:var(--rule);overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--sick);border-radius:3px}
+.log{border-top:1px solid var(--rule)}
+.log .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px 36px}
+#log{list-style:none;margin:0;padding:0}
+#log li{padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.foot{font-size:14px;color:var(--mute);margin:14px 0 0}
+.foot a{color:var(--ink)}
+#probe{display:none}
+@media(max-width:900px){.left{position:static}.map{width:100%}.main{grid-template-columns:minmax(0,1fr)}.log .wrap,.charts .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.slim{display:flex;position:sticky;top:0;z-index:5;gap:6px 16px;flex-wrap:wrap;align-items:baseline;padding:6px max(4vw,16px);background:var(--bg);border-bottom:1px solid var(--ink);font-size:15px;font-variant-numeric:tabular-nums}.slim b{font-size:18px}.slim .s{color:var(--sick)}.figs{gap:8px 20px}.key{margin-left:0}.starts{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{height:260px}}
+</style>
+</head>
+<body>
+<div class="band" style="padding-bottom:0">
+  <div class="wrap top">
+    <div>
+      <h1>Outbreak at Emory</h1>
+      <p>600 first-years, one virus, one spring semester on the real campus. Every dot walks the actual paths to class, the Student Center, Woodruff and sometimes Eagle Row. Drag the sliders and watch what stops it.</p>
+    </div>
+    <div class="figs" aria-live="polite">
+      <div class="hot"><b id="st-sick">0%</b><span>infectious now (true)</span></div>
+      <div><b id="st-rep">0%</b><span>campus dashboard says</span></div>
+      <div><b id="st-day">Week 1</b><span id="st-time">Mon, 8 am</span></div>
+      <div><b id="st-peak">0%</b><span id="st-peakd">peak so far</span></div>
+      <div><b id="st-ever">0%</b><span>caught it at all</span></div>
+    </div>
+  </div>
+  <div class="wrap chips" id="chips" aria-label="What campus is doing right now"></div>
+</div>
+
+<div class="slim" id="slim" aria-hidden="true"><span><b class="s" id="sl-sick">0%</b> infectious</span><span><b id="sl-rep">0%</b> dashboard</span><span id="sl-day">Week 1</span></div>
+
+<div class="band" style="padding-top:0">
+  <div class="wrap main">
+    <div class="left">
+      <div class="map" id="mapbox"><canvas id="map" aria-label="Map of the Emory campus with moving students"></canvas><p class="err" id="err" hidden></p><div class="tip" id="tip" hidden></div></div>
+      <p class="news" id="news"></p>
+      <div class="play">
+        <button id="pp">Pause</button>
+        <button id="rs">Restart</button>
+        <div class="seg" id="speed" role="group" aria-label="Speed"></div>
+        <div class="key">
+          <span><i style="background:var(--sus)"></i>Healthy</span>
+          <span><i style="border:2px solid var(--sus)"></i>Vaccinated</span>
+          <span><i style="background:var(--sick)"></i>Sick</span>
+          <span><i style="background:var(--rec)"></i>Recovered</span>
+        </div>
+      </div>
+    </div>
+    <div class="side">
+      <h2>When patient zero arrives</h2>
+      <p class="sub">Three students get it on this day, 8 am. Restarts the run.</p>
+      <div class="starts" id="starts"></div>
+      <h2>Scenarios</h2>
+      <p class="sub">Each one restarts with its own settings.</p>
+      <div class="presets" id="presets"></div>
+      <div class="grp"><h2>The science</h2><p class="sub">What epidemiologists actually argue about.</p><div id="sci"></div></div>
+      <div class="grp react"><h2>How campus reacts</h2><p class="sub">Cases go up, behavior changes. Eventually it changes back.</p><div id="rea"></div></div>
+      <div class="grp chaos"><h2>The chaos</h2><p class="sub">Also real, honestly. College is a germ blender.</p><div id="fun"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="band charts">
+  <div class="wrap">
+    <div>
+      <h2 id="finding">Patient zero is on campus</h2>
+      <p class="sub">Share of the 600 who are infectious and recovered, with the dashboard line and the semester calendar behind.</p>
+      <div class="fig"><svg id="chart" role="img" aria-label="Semester epidemic curve"></svg></div>
+      <div class="lg" id="lg"></div>
+    </div>
+    <div>
+      <h2>Where it spread</h2>
+      <p class="sub" id="spsub">Every infection, by the place it happened.</p>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+</div>
+
+<div class="band log">
+  <div class="wrap">
+    <div><h2>Campus news</h2><p class="sub">What happened this run, newest first.</p></div>
+    <div><ul id="log"></ul>
+      <p class="foot"><b>How the model works.</b> One tick is one minute. Students walk the real OpenStreetMap footpaths at about 12 meters per tick, which is slow on purpose so you can watch them. Each tick, an infectious student in a room, dining hall, class section, library floor or party gives each healthy person there a small chance of catching it, shrinking with crowd size and masks and growing with crowding. Exposed students turn infectious after 1.5 to 3 days; 35% never feel sick but still spread it. Sick students may stay home, in isolation housing off the northeast edge of the map if there is a bed, or in their dorm room if not. The campus dashboard only counts people who are sick and isolating, or who tested positive, so it lags the truth. A toy model for fun, not a forecast.</p>
+      <p class="foot">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Unofficial student project, not affiliated with Emory University.</p>
+    </div>
+  </div>
+</div>
+
+<div id="probe"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TPD=1440,N=600,DAYS=112;
+const SETN=['Dorm rooms','Dorm halls','Classes','Dining','Library','Gym','Parties and Eagle Row','Outdoor events','Walking around','Back from break'];
+const KEYS=['room','hall','class','dining','library','gym','party','outdoor','walk','import'];
+/* calibration constants */
+const T={beta:0.00128};
+const KAPPA=[1.4,0.6,1.4,2.4,1.5,1.2,20,1.0,0.1,0];
+const N0=[2,8,12,40,40,15,10,60,1,1];
+const MASKEF=[0,.5,1,.33,1,.5,0,1,1,0];
+const CROWD=[0,0,0,1,1,0,0,1,0,0];
+const WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const BANDS=[{k:'syll',n:'Syllabus week',s:'Syllabus',a:0,b:6},{k:'rush',n:'Rush',s:'Rush',a:7,b:20},{k:'mid',n:'Midterms',s:'Midterms',a:35,b:48},{k:'brk',n:'Spring break',s:'Break',a:56,b:62},{k:'pol',n:'Pollen season',s:'Pollen',a:63,b:83},{k:'doo',n:"Dooley's Week",s:"Dooley's",a:84,b:90},{k:'fin',n:'Finals',s:'Finals',a:98,b:111}];
+const STARTS=[{n:'Syllabus week',d:0},{n:'Rush',d:7},{n:'Midterms',d:35},{n:'After spring break',d:63},{n:"Dooley's Week",d:84},{n:'Finals',d:98}];
+const DEF={contagion:45,vax:30,masks:10,iso:50,test:15,beds:30,sickDays:5,maskThr:3,onlineThr:8,fatigue:40,party:35,food:40,wash:40,allergy:30};
+const pick=(v,arr)=>{for(const [t,s] of arr) if(v<=t) return s;return arr[arr.length-1][1]};
+const SL=[
+ {k:'contagion',g:'sci',n:'How contagious',u:'%',h:v=>pick(v,[[20,'common cold energy'],[45,'regular flu season'],[70,'stomach bug in a freshman dorm'],[100,'measles, basically']])},
+ {k:'vax',g:'sci',n:'Vaccinated',u:'%',h:v=>pick(v,[[10,'"I\'ll get it next week"'],[50,'some of campus'],[85,'most of campus'],[100,'herd immunity speedrun']])},
+ {k:'masks',g:'sci',n:'Masks at the start',u:'%',h:v=>pick(v,[[0,'nobody'],[25,'a few nervous pre-meds'],[60,'about half the lecture hall'],[99,'most people (they come off at parties)'],[100,'everyone, even at the gym']])},
+ {k:'iso',g:'sci',n:'Stay home when sick',u:'%',h:v=>pick(v,[[15,'"it\'s just allergies"'],[50,'some people'],[85,'most people'],[100,'everyone, Netflix on']])},
+ {k:'test',g:'sci',n:'Campus testing per week',u:'%',h:v=>pick(v,[[0,'vibes-based epidemiology'],[20,'a few lucky swabs'],[60,'half of campus meets a cotton swab'],[100,'everyone, every week, nostrils exhausted']])},
+ {k:'beds',g:'sci',n:'Isolation housing beds',u:'',min:0,max:80,h:v=>pick(v,[[0,'sick kids stay in the dorm. roommate sends flowers'],[30,'a floor of Clairmont, lightly used'],[60,'a whole wing, decent Wi-Fi'],[80,'resort wing, room service included']])},
+ {k:'sickDays',g:'sci',n:'Days contagious',u:' days',min:2,max:10,h:v=>pick(v,[[3,'gone by the weekend'],[6,'a solid week'],[10,'the whole midterm season']])},
+ {k:'maskThr',g:'rea',n:'Masks go up at',u:'% reported',min:1,max:21,never:21,h:v=>pick(v,[[3,'one sniffle and everyone masks up'],[8,'after the email from the dean'],[15,'when the group chat panics'],[20,'when it is too late'],[21,'never. masks are a state of mind']])},
+ {k:'onlineThr',g:'rea',n:'Classes go online at',u:'% reported',min:5,max:41,never:41,h:v=>pick(v,[[10,'everyone loves a pajama class'],[20,'after the third "please stay home" email'],[40,'only if the library closes'],[41,'in person or nothing']])},
+ {k:'fatigue',g:'rea',n:'Pandemic fatigue',u:'%',h:v=>pick(v,[[10,'we will care forever'],[40,'by week three we are over it'],[70,'masks are mysteriously missing'],[100,'"what pandemic?"']])},
+ {k:'party',g:'fun',n:'Frat party intensity',u:'%',h:v=>pick(v,[[0,'everyone asleep by 10'],[35,'chill kickback'],[75,'rager, shared cups'],[100,'the cops are here']])},
+ {k:'food',g:'fun',n:'Free food pull',u:'%',h:v=>pick(v,[[10,'dining hall food is mid'],[50,'it\'s taco Tuesday'],[85,'FREE PIZZA sign is up'],[100,'free Chick-fil-A. Total chaos']])},
+ {k:'wash',g:'fun',n:'Actually washes hands',u:'%',h:v=>pick(v,[[10,'everyone says they do. they don\'t'],[50,'rinse and pray'],[90,'full 20 seconds'],[100,'singing happy birthday twice']])},
+ {k:'allergy',g:'fun',n:'"It\'s just allergies"',u:'%',h:v=>pick(v,[[10,'everyone knows it is a cold'],[50,'"my eyes are just itchy"'],[85,'"it\'s just pollen, I swear"'],[100,'sneezing is a personality']])}];
+const PRE=[
+ {k:'normal',n:'Normal semester',d:'the baseline',start:63,v:{}},
+ {k:'nobody',n:'Nobody cares',d:'no masks, no reactions',start:63,v:{masks:0,maskThr:21,onlineThr:41,fatigue:100,test:0}},
+ {k:'germ',n:'Germaphobe campus',d:'masks, shots, swabs',start:63,v:{masks:90,vax:80,test:50,beds:80,maskThr:1,onlineThr:5}},
+ {k:'rush',n:'Rush chaos',d:'Eagle Row goes off',start:7,v:{party:100,masks:0}}];
+
+/* ================= simulation core (no DOM below until UI) ================= */
+const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pip=(x,y,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+const rainy=d=>{let h=Math.imul(d+977,2654435761)^0x5bd1e995;h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);h^=h>>>16;return (h>>>0)/4294967296<.3};
+const tempOf=d=>Math.round(52+d/111*24+((Math.imul(d+31,40503)>>>3)%11)-5-(rainy(d)?5:0));
+let K=null;
+function prepare(D){
+ const nodes=D.graph.nodes,nn=nodes.length,E=D.graph.edges,deg=new Int32Array(nn+1);
+ for(const e of E){deg[e[0]]++;deg[e[1]]++}
+ const off=new Int32Array(nn+1);for(let i=0;i<nn;i++)off[i+1]=off[i]+deg[i];
+ const cur=off.slice(0,nn),to=new Int32Array(off[nn]),wl=new Float32Array(off[nn]),rl=new Float32Array(off[nn]);
+ for(const [a,b,L,car] of E){const w=L*(car?1.3:1);to[cur[a]]=b;wl[cur[a]]=w;rl[cur[a]++]=L;to[cur[b]]=a;wl[cur[b]]=w;rl[cur[b]++]=L}
+ const par=new Map();
+ const dijk=src=>{const dist=new Float32Array(nn).fill(Infinity),p=new Int32Array(nn).fill(-1),rd=new Float32Array(nn),hk=[],hv=[];
+  const push=(k,v)=>{let i=hk.length;hk.push(k);hv.push(v);while(i>0){const q=(i-1)>>1;if(hk[q]<=k)break;hk[i]=hk[q];hv[i]=hv[q];i=q}hk[i]=k;hv[i]=v};
+  const pop=()=>{const k0=hk[0],v0=hv[0],k=hk.pop(),v=hv.pop(),n=hk.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[i]=hk[c];hv[i]=hv[c];i=c}hk[i]=k;hv[i]=v}return [k0,v0]};
+  dist[src]=0;push(0,src);
+  while(hk.length){const [d,u]=pop();if(d>dist[u])continue;for(let j=off[u];j<off[u+1];j++){const v=to[j],nd=d+wl[j];if(nd<dist[v]){dist[v]=nd;p[v]=u;rd[v]=rd[u]+rl[j];push(nd,v)}}}
+  return {p,rd}};
+ const V=D.venues,sr=mul(4242);
+ const samp=(v,n)=>{const out=new Float32Array(n*2);let ring=v.b!==null?D.buildings[v.b].p:v.p;
+  if(!ring){for(let i=0;i<n;i++){const a=sr()*6.283,r=Math.sqrt(sr())*26;out[2*i]=v.c[0]+Math.cos(a)*r;out[2*i+1]=v.c[1]+Math.sin(a)*r}return out}
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of ring){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+  for(let i=0,tries=0;i<n;){const x=x0+sr()*(x1-x0),y=y0+sr()*(y1-y0);if(pip(x,y,ring)||++tries>300){out[2*i]=tries>300?v.c[0]:x;out[2*i+1]=tries>300?v.c[1]:y;i++;tries=0}}
+  return out};
+ const vk={dorm:[],class:[],library:[],dining:[],gym:[],greek:[],outdoor:[],health:[]},vn={};
+ V.forEach((v,i)=>{v.S=samp(v,v.kind==='outdoor'?80:v.kind==='greek'?30:36);vk[v.kind].push(i);vn[v.full]=i;if(!par.has(v.node))par.set(v.node,dijk(v.node))});
+ for(const m of D.edges)if(!par.has(m.node))par.set(m.node,dijk(m.node));
+ /* trees: seeded, away from buildings and paths */
+ const tr=mul(7),trees=[],segs=[];
+ for(const e of E){const a=nodes[e[0]],b=nodes[e[1]];segs.push([a[0],a[1],b[0],b[1]])}
+ for(const r of D.roads)for(let i=0;i<r.p.length-1;i++)segs.push([r.p[i][0],r.p[i][1],r.p[i+1][0],r.p[i+1][1]]);
+ const sd=(x,y,s)=>{const vx=s[2]-s[0],vy=s[3]-s[1],L=vx*vx+vy*vy,t=L?Math.max(0,Math.min(1,((x-s[0])*vx+(y-s[1])*vy)/L)):0;return Math.hypot(x-s[0]-t*vx,y-s[1]-t*vy)};
+ const bb=D.buildings.map(b=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of b.p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return [x0,y0,x1,y1]});
+ const [W,H]=D.size;
+ for(let n=0;n<4000&&trees.length<520;n++){const x=tr()*W,y=tr()*H,r=2.6+tr()*2.6;let kind='';
+  for(const g of D.green)if(pip(x,y,g.p)){kind=g.k;if(g.k==='water'||g.k==='pitch')break;if(g.k==='wood')break}
+  if(kind==='water'||kind==='pitch')continue;
+  if(kind!=='wood'&&tr()>.3)continue;
+  let bad=false;for(let i=0;i<D.buildings.length;i++){const q=bb[i];if(x>q[0]-r&&x<q[2]+r&&y>q[1]-r&&y<q[3]+r&&pip(x,y,D.buildings[i].p)){bad=true;break}}
+  if(bad)continue;
+  for(const s of segs)if(sd(x,y,s)<r+3){bad=true;break}
+  if(bad)continue;trees.push({x,y,r})}
+ K={D,nodes,nn,off,to,rl,par,V,vk,vn,trees,W,H};
+ return K}
+
+function newSim(P,start,seed,vis){
+ const rng=mul(seed),V=K.V,vk=K.vk,D=K.D,nodes=K.nodes;
+ const S={P,start,A:[],now:start*TPD+480,day:start,news:[],series:[],flashes:[],bySet:new Array(10).fill(0),vinf:new Int32Array(V.length),vis,
+  nS:N,nE:0,nI:0,nR:0,nRep:0,beds:0,peak:0,peakDay:0,rep:0,mask:P.masks/100,online:false,onlineSince:-99,takeout:false,panic:false,panicStart:-1,care:1,reactions:{},over:false,flags:{},cal:null,rain:false,peakRep:0};
+ const Aoff=D.edges[1],clairNode=Aoff.node,exits=[D.edges[0],D.edges[2]];
+ const SC=K.vn['Emory Student Center'],COX=K.vn['Cox Hall'],LIBM=K.vn['Robert W. Woodruff Library'],LIBP=K.vn['Pitts Theology Library'],GYM=K.vn['Woodruff Physical Education Center'],ASB=K.vn['Asbury Circle'],MCD=K.vn['McDonough Field'],QUAD=K.vn['Quadrangle'],WAG=K.vn['James Wagner Quadrangle'],WHITE=K.vn['Goodrich C. White Hall'];
+ /* groups */
+ const gSet=[],gCap=[],gV=[],mk=(set,v,cap)=>{gSet.push(set);gCap.push(cap);gV.push(v);return gSet.length-1};
+ const vg=new Int32Array(V.length).fill(-1);
+ V.forEach((v,i)=>{const k=v.kind;if(k==='dining')vg[i]=mk(3,i,v.cap);else if(k==='library')vg[i]=mk(4,i,v.cap*.5);else if(k==='gym')vg[i]=mk(5,i,v.cap);else if(k==='greek')vg[i]=mk(6,i,v.cap);else if(k==='outdoor')vg[i]=mk(7,i,v.cap)});
+ /* students */
+ const dv=vk.dorm,ar=dv.map(i=>V[i].area),tot=ar.reduce((a,b)=>a+b,0),cnt=dv.map((_,i)=>20+Math.floor((N-20*dv.length)*ar[i]/tot));
+ let rem=N-cnt.reduce((a,b)=>a+b,0);for(let i=0;rem>0;i=(i+1)%dv.length,rem--)cnt[i]++;
+ const A=S.A;
+ dv.forEach((vi,di)=>{const nh=Math.max(1,Math.round(cnt[di]/20)),hg=[];for(let h=0;h<nh;h++)hg.push(mk(1,vi,cnt[di]/nh));
+  const mine=[];
+  for(let k=0;k<cnt[di];k++){const a={id:A.length,home:vi,node:V[vi].node,x:0,y:0,st:0,tInf:0,tSick:0,tEnd:0,asym:false,sympt:false,iso:0,rep:false,vr:rng(),mr:rng(),ir:rng(),pt:rng(),rr:rng(),soc:.6+rng()*.8,wake:420+rng()*120|0,sp:10.5+rng()*3,spi:(rng()*1e6)|0,secs:[],ex:[],roomG:-1,hallG:hg[k%nh],q:[],qi:0,cur:null,tgt:null,depT:-1,walk:false,dest:-1,pn:0,pnx:-1,prog:0,pel:0,vis:true,away:false,g1:-1,g2:-1,w2:0,cv:vi,carry:0,leave:false,leaveT:0,brk:false,retT:0,exitM:rng()<.5?0:1,mate:-1,hall:k%nh};
+   A.push(a);mine.push(a)}
+  mine.sort((a,b)=>a.hall-b.hall);
+  for(let k=0;k<mine.length;k+=2){const g=mk(0,vi,2),a=mine[k],b=mine[k+1];a.roomG=g;if(b){b.roomG=g;a.mate=b.id;b.mate=a.id}}
+ });
+ /* sections */
+ const SEC=[],MW=[540,600,660,780,840,900],TT=[510,630,690,780,870,960];
+ const mkSec=(v,tt,slot,cap)=>{const s={v,tt,slot,s:(tt?TT:MW)[slot],d:tt?75:50,cap,n:0,g:mk(2,v,cap),on:true};SEC.push(s);return s};
+ for(let i=0;i<6;i++)mkSec(WHITE,i%2,(i*2+1)%6,130);
+ const cv=vk.class,cw=cv.map(i=>V[i].area),ctot=cw.reduce((a,b)=>a+b,0);
+ const pickV=()=>{let r=rng()*ctot;for(let i=0;i<cv.length;i++){r-=cw[i];if(r<=0)return cv[i]}return cv[0]};
+ for(let i=0;i<84;i++)mkSec(pickV(),rng()<.5?1:0,(rng()*6)|0,25);
+ for(const a of A){let tries=0;const used=new Set();
+  while(a.secs.length<4&&tries++<200){const s=SEC[(rng()*SEC.length)|0],key=s.tt*10+s.slot;if(used.has(key)||s.n>=s.cap)continue;used.add(key);s.n++;a.secs.push(s)}}
+ for(const a of A){a.ex=[];for(let w=0;w<2;w++){const k=1+(rng()<.5?1:0),days=[0,1,2,3,4].sort(()=>rng()-.5).slice(0,k);days.forEach((d,j)=>a.ex.push({day:98+w*7+d,s:[540,780,960][(rng()*3)|0],sec:a.secs[(rng()*a.secs.length)|0]}))}}
+ const G=gSet.length,gI=new Float32Array(G),gN=new Float32Array(G);
+ for(const a of A){a.spi%=1000;const s=V[a.home].S,k=a.spi%(s.length/2);a.x=s[2*k];a.y=s[2*k+1];a.g1=a.roomG;a.g2=a.hallG;a.w2=.15;a.cur={s:0,e:Infinity,v:a.home,g:a.roomG,g2:a.hallG,w2:.15,h:0,y:'home',node:a.node}}
+ /* helpers */
+ const vac=a=>a.vr<P.vax/100,masked=a=>a.mr<S.mask;
+ const note=t=>S.news.push({d:S.day,t});
+ const setRep=a=>{if(!a.rep){a.rep=true;S.nRep++}};
+ const homeBlk=(a,s)=>({s,e:Infinity,v:a.home,g:a.roomG,g2:a.hallG,w2:.15,h:0,y:'home',node:V[a.home].node});
+ const venBlk=(s,e,y,v,g,h)=>({s,e,v,g,g2:-1,w2:0,h,y,node:V[v].node});
+ const hallBlk=(a,s,e)=>({s,e,v:a.home,g:a.hallG,g2:-1,w2:0,h:0,y:'hall',node:V[a.home].node});
+ const goNow=(a,blk)=>{a.q=[blk];a.qi=0;if(a.walk){a.dest=blk.node;a.tgt=blk;a.q=[]}else a.depT=S.now};
+ const isoProb=()=>{let p=P.iso/100+(S.panic?.2*S.care:0);if(S.cal.pol)p*=1-P.allergy/100*.6;return Math.max(0,Math.min(1,p))};
+ const isolate=a=>{if(a.iso||a.away||a.brk)return;
+  if(S.beds<P.beds){S.beds++;a.iso=1;goNow(a,{s:S.now,e:Infinity,v:-1,g:-1,g2:-1,w2:0,h:1,y:'away',node:clairNode})}
+  else{a.iso=2;goNow(a,homeBlk(a,S.now));if(!S.flags.full&&P.beds>0){S.flags.full=1;note('Isolation housing is full. Your roommate is now your problem.')}}};
+ const release=a=>{if(a.iso===1){S.beds--;a.iso=0;if(a.away){a.away=false;a.vis=true;a.node=clairNode;a.x=nodes[clairNode][0];a.y=nodes[clairNode][1];a.g1=-1;a.g2=-1;a.cur=null}goNow(a,homeBlk(a,S.now))}else a.iso=0};
+ const infect=(a,set,vi,x,y)=>{a.st=1;a.tInf=S.now+(1.5+rng()*1.5)*TPD;a.asym=rng()<.35;a.sympt=false;
+  if(a.asym)a.tEnd=a.tInf+5*TPD*(.8+rng()*.4);else{a.tSick=a.tInf+(1+rng())*TPD;a.tEnd=a.tSick+P.sickDays*TPD*(.8+rng()*.4)}
+  S.nS--;S.nE++;S.bySet[set]++;if(vi>=0)S.vinf[vi]++;if(vis&&S.flashes.length<80)S.flashes.push({x,y,t:S.now})};
+ const recover=a=>{a.st=3;S.nI--;S.nR++;if(a.rep){a.rep=false;S.nRep--}if(a.iso)release(a)};
+ const onSymptoms=a=>{if(a.away||a.brk)return;if(!S.flags.first){S.flags.first=1;note('First person with a cough. Dorm group chat: "is anyone else dying?"')}
+  if(a.ir<isoProb()){isolate(a);setRep(a)}};
+ /* calendar */
+ const calOf=d=>{const dow=d%7,c={dow,wk:dow>=5,syll:d<=6,rush:d>=7&&d<=20,mid:d>=35&&d<=48,brk:d>=56&&d<=62,pol:d>=63&&d<=83,doo:d>=84&&d<=90,fin:d>=98,last:d>=91&&d<=97,rain:rainy(d)};
+  c.party=c.syll?1.6:c.rush?1.3:c.mid?.7:c.brk?.3:c.doo?1.8:c.fin?.2:1;
+  c.lib=c.syll?.4:c.mid?1.6:c.fin?2.5:c.brk?.5:1;return c};
+ S.cal=calOf(S.day);
+ const eventName=()=>{const c=S.cal,m=S.now%TPD;if(c.brk)return 'Spring break';if(c.dow===2&&m>=660&&m<840&&!c.rain)return 'Wonderful Wednesday';if(c.doo)return "Dooley's Week";if(c.fin)return 'Finals';if(c.mid)return 'Midterms';if(c.rush)return 'Rush';if(c.syll)return 'Syllabus week';if(c.last)return 'Last week of classes';return ''};
+ S.eventName=eventName;
+ /* behavior feedback (daily, from the dashboard not the truth) */
+ const behavior=()=>{const rep=S.nRep/N;S.rep=rep;if(rep>S.peakRep)S.peakRep=rep;
+  const mt=P.maskThr>20?Infinity:P.maskThr/100,ot=P.onlineThr>40?Infinity:P.onlineThr/100,base=P.masks/100;
+  if(rep>=mt){if(!S.panic){S.panic=true;if(S.panicStart<0)S.panicStart=S.day}}else if(rep<mt/2&&S.panic){S.panic=false}
+  S.care=S.panicStart>=0?Math.max(.2,1-P.fatigue/100*(S.day-S.panicStart)/30):1;
+  if(S.panic){const t=Math.max(base,.8*S.care);S.mask+=.35*(t-S.mask)}else{S.mask+=.2*(base-S.mask);if(S.panicStart>=0&&Math.abs(S.mask-base)<.03){S.panicStart=-1;S.care=1}}
+  if(S.panic&&!S.reactions.masks){S.reactions.masks=S.day;note('Masks are back. The dean sent an email with three exclamation points.')}
+  if(!S.online&&rep>=ot){S.online=true;S.onlineSince=S.day;if(!S.reactions.online)S.reactions.online=S.day;note('Classes are on Zoom. Pajama pants are now the dress code.')}
+  else if(S.online&&S.day-S.onlineSince>=7&&rep<ot/2){S.online=false;note('Classes are back in person. The lecture hall smells like hope and Febreze.')}
+  const tk=rep>=2*mt;if(tk&&!S.takeout){S.takeout=true;if(!S.reactions.takeout)S.reactions.takeout=S.day;note('Dining is takeout only. The Student Center echoes.')}else if(!tk&&S.takeout&&rep<mt)S.takeout=false;
+  if(S.panic&&S.care<.5&&!S.flags.fat){S.flags.fat=1;note('Mask wearing is fading. Everyone "forgot" theirs in the dorm.')}};
+ /* planning */
+ const diningV=()=>rng()<.6?SC:COX;
+ const planDay=(a,day)=>{const c=S.cal,B=[],t0=day*TPD,dow=c.dow;
+  if(a.carry>0)B.push({s:-60,e:a.carry,ghost:1});a.carry=0;
+  const free=(s,e)=>{for(const b of B)if(s<b.e+10&&e+10>b.s)return false;return true};
+  const add=(blk)=>{if(free(blk.s,blk.e)){B.push(blk);return true}return false};
+  const vb=(s,e,y,v,h)=>venBlk(s,e,y,v,vg[v]>=0?vg[v]:-1,h);
+  const tk=S.takeout?.5:1;
+  if(!c.wk&&!c.brk&&!c.fin){
+   for(const s of a.secs){if(!(s.tt?(dow===1||dow===3):(dow===0||dow===2||dow===4)))continue;if(!s.on)continue;
+    if(c.dismiss&&s.s>=720)continue;
+    if(S.online){if(rng()<.25*c.lib)add(vb(s.s,s.s+s.d,'lib',LIBM,0));continue}
+    add({s:s.s,e:s.s+s.d,v:s.v,g:s.g,g2:-1,w2:0,h:1,y:'class',node:V[s.v].node})}}
+  if(c.fin&&!c.wk)for(const x of a.ex)if(x.day===day)add({s:x.s,e:x.s+150,v:x.sec.v,g:x.sec.g,g2:-1,w2:0,h:1,y:'class',node:V[x.sec.v].node});
+  const awake=!c.brk||rng()<.9;
+  /* scheduled events */
+  let ate=false;
+  if(dow===2&&!c.brk&&!c.rain&&rng()<.1+.4*P.food/100){const s=660+(rng()*110|0);if(add(vb(s,s+30+(rng()*20|0),'ww',ASB,1)))ate=true}
+  if(c.doo&&!c.wk&&c.dismiss&&rng()<.5)add(vb(780+(rng()*30|0),960,'doo',MCD,1));
+  else if(c.doo&&!c.wk&&dow<4&&!c.rain&&rng()<.22)add(vb(840,900+(rng()*60|0),'doo',dow%2?ASB:MCD,1));
+  if(c.doo&&dow===4&&rng()<(c.rain?.3:.55))add(vb(1140+(rng()*30|0),1380,'doo',MCD,1));
+  const fear=S.panic?1-.7*S.care*Math.min(1,S.rep/.1):1;
+  if(c.rush&&rng()<.15+.3*P.party/100)add(vb(1140+(rng()*40|0),1260+(rng()*40|0),'rush',S.hosts[(rng()*S.hosts.length)|0],1));
+  /* parties */
+  const nightF=dow===3?.45:dow>=4&&dow<=5?1:0,pm=c.party*(c.rush&&S.panic?1-(1-fear)*.5:fear);
+  if(nightF>0&&a.pt<.5*P.party/100*pm*nightF&&!(c.brk&&rng()<.5)){const s=1320+(rng()*60|0)-30,e=s+120+(rng()*60|0);const ok=add(vb(s,Math.min(e,1560),'party',S.hosts[(rng()*S.hosts.length)|0],1));if(ok&&e>TPD)a.carry=Math.min(e,1560)-TPD}
+  /* meals */
+  if(awake){
+   const lunchP=Math.min(.95,.72+.25*P.food/100)-(S.online?.1:0);
+   if(!ate&&rng()<lunchP){for(let k=0;k<4;k++){const s=c.wk?630+(rng()*150|0):690+(rng()*120|0),d=(30+(rng()*25|0))*tk;if(add(vb(s,s+d,'meal',diningV(),0)))break}}
+   if(!c.wk&&rng()<.5){const s=a.wake+10+(rng()*30|0);add(vb(s,s+(25*tk|0),'meal',diningV(),0))}
+   if(rng()<.85){for(let k=0;k<4;k++){const s=1050+(rng()*120|0),d=(35+(rng()*25|0))*tk;if(add(vb(s,s+d,'meal',diningV(),0)))break}}}
+  /* finals late library */
+  if(c.fin&&rng()<.55*a.soc){const s=1140+(rng()*200|0),e=s+120+(rng()*140|0);const ok=add(vb(s,Math.min(e,1560),'lib',rng()<.9?LIBM:LIBP,0));if(ok&&e>TPD)a.carry=Math.max(a.carry,Math.min(e,1560)-TPD)}
+  /* gap filling */
+  B.sort((x,y)=>x.s-y.s);
+  const gaps=[];let cur=Math.max(a.wake+30,S.now>t0?S.now-t0:0);
+  for(const b of B){if(b.s-10>cur+55)gaps.push([cur,b.s-10]);cur=Math.max(cur,b.e+10)}
+  if(1380>cur+55)gaps.push([cur,1380]);
+  const libW=Math.min(.85,.2*c.lib*a.soc*(S.online?.7:1)*(c.rain?1.15:1)),gymW=.1*a.soc,outW=c.rain||c.fin?0:.13*a.soc,hallW=.1*(S.online?1.6:1)*(c.rain?1.3:1);
+  for(const [g0,g1] of gaps){let t=g0;
+   while(t+55<g1){const d=Math.min(g1-t,60+(rng()*70|0)),r=rng(),eve=t>=1170;let blk=null;
+    const lw=eve?libW*1.3:libW,hw=eve?hallW*2.2:hallW,gw=gymW,ow=eve?0:outW;
+    if(r<lw)blk=vb(t,t+d,'lib',rng()<.88?LIBM:LIBP,0);
+    else if(r<lw+gw)blk=vb(t,t+d,'gym',GYM,0);
+    else if(r<lw+gw+ow){const q=rng();blk=vb(t,t+d,'out',q<.5?QUAD:q<.8?WAG:MCD,0)}
+    else if(r<lw+gw+ow+hw)blk=hallBlk(a,t,t+d);
+    if(blk)B.push(blk);t+=d+10+(rng()*30|0)}}
+  B.sort((x,y)=>x.s-y.s);
+  /* emit */
+  if(a.qi>0){a.q=a.q.slice(a.qi);a.qi=0}
+  while(a.q.length&&a.q[a.q.length-1].y==='home'&&a.q[a.q.length-1].e===Infinity)a.q.pop();
+  let prev=a.q.length?a.q[a.q.length-1].e:Math.max(S.now,t0);
+  for(const b of B){if(b.ghost)continue;b.s+=t0;b.e+=t0;if(b.e<=S.now)continue;if(b.s-prev>25){a.q.push(homeBlk(a,prev));a.q[a.q.length-1].e=b.s}a.q.push(b);prev=b.e}
+  a.q.push(homeBlk(a,prev))};
+ /* movement */
+ const place=a=>{const s=V[a.cv].S,k=a.spi%(s.length/2);a.x=s[2*k];a.y=s[2*k+1]};
+ const arrive=a=>{a.walk=false;const b=a.tgt;a.node=b.node;a.cur=b;a.depT=-1;
+  if(b.y==='away'){a.away=true;a.vis=false;a.g1=-1;a.g2=-1;return}
+  if(b.y==='exit'){a.away=true;a.vis=false;a.g1=-1;a.g2=-1;return}
+  a.cv=b.v;a.g1=b.g;a.g2=b.g2;a.w2=b.w2;a.spi=(rng()*1e6)|0;place(a)};
+ const startWalk=a=>{const nb=a.q[a.qi++];a.tgt=nb;a.depT=-1;
+  if(a.node===nb.node){arrive(a);return}
+  a.walk=true;a.dest=nb.node;a.pn=a.node;a.pnx=-1;a.prog=0;a.g1=-1;a.g2=-1;a.x=nodes[a.node][0];a.y=nodes[a.node][1]};
+ const computeDep=a=>{const nb=a.q[a.qi];let dep=nb.s;
+  if(nb.h){const tb=K.par.get(nb.node);dep=nb.s-Math.ceil(tb.rd[a.node]/a.sp)-3}
+  if(a.cur&&a.cur.h&&a.cur.e>dep)dep=Math.min(a.cur.e,nb.s);
+  a.depT=Math.max(dep,S.now)};
+ const walkStep=a=>{let rem=a.sp;const tb=K.par.get(a.dest).p;
+  while(rem>0){
+   if(a.pnx<0){if(a.pn===a.dest){arrive(a);return}const nx=tb[a.pn];if(nx<0){a.node=a.pn;arrive(a);return}a.pnx=nx;const p=nodes[a.pn],q=nodes[nx];a.pel=Math.hypot(p[0]-q[0],p[1]-q[1]);a.prog=0}
+   const left=a.pel-a.prog;
+   if(rem>=left){rem-=left;a.pn=a.pnx;a.pnx=-1;a.prog=0;if(a.pn===a.dest){a.node=a.pn;arrive(a);return}}
+   else{a.prog+=rem;rem=0}}
+  const p=nodes[a.pn];if(a.pnx>=0){const q=nodes[a.pnx],f=a.pel>0?a.prog/a.pel:0;a.x=p[0]+(q[0]-p[0])*f;a.y=p[1]+(q[1]-p[1])*f}else{a.x=p[0];a.y=p[1]}};
+ /* new day */
+ const newDay=()=>{const day=S.day=Math.floor(S.now/TPD);const c=S.cal=calOf(day);
+  if(day>S.start||S.now%TPD===0)behavior();
+  const hs=vk.greek.slice().sort(()=>rng()-.5);S.hosts=hs.slice(0,4);
+  c.dismiss=c.doo&&c.dow<5&&rng()<.4;
+  for(const s of SEC)s.on=c.syll?rng()<.5:true;
+  const m=S.flags;
+  if(day===0||day===S.start&&day===0)note('Syllabus week: nobody has read a syllabus. Everyone is at a party.');
+  else if(day===7)note('Rush begins. Eagle Row smells like cologne and regret.');
+  else if(day===35)note('Midterms. The library has a line to get in. Someone is crying by the vending machines.');
+  else if(day===56)note('Spring break: three quarters of campus left for the beach, taking their germs with them.');
+  else if(day===62)note('Everyone is coming back from break with a tan and a cough.');
+  else if(day===63)note("Pollen season. Every car is yellow and every sniffle is \"allergies\".");
+  else if(day===84)note("Dooley's Week. A skeleton runs the school and nobody minds.");
+  else if(day===98)note('Finals. Woodruff Library is a human beehive. Showers are optional.');
+  if(c.dismiss)note('Dooley dismissed class! Everyone sprints to McDonough Field.');
+  if(day===88)note("Dooley's concert night: half the first-years are on McDonough Field.");
+  if(c.rain&&!m.rain){m.rain=1;note("It's raining. Everyone is crammed into the library.")}
+  if(c.dow===2&&!c.brk&&c.rain&&!m.wwr){m.wwr=1;note('Wonderful Wednesday got rained out. Free food on Asbury Circle: cancelled. Sadness: not.')}
+  else if(c.dow===2&&!c.brk&&!c.rain&&!m.ww&&P.food>40){m.ww=1;note('Wonderful Wednesday: free food on Asbury Circle. The line wraps the building.')}
+  if(day===53){for(const a of A){a.leave=!a.iso&&rng()<.75;a.leaveT=S.now+(1020-S.now%TPD)+rng()*240}}
+  if(day===62){for(const a of A)if(a.brk)a.retT=S.now+600+rng()*540}
+  for(const a of A)if(!a.iso&&!a.away&&!a.brk)planDay(a,day);
+  };
+ /* testing at 8 am */
+ const testing=()=>{const r=P.test/100/7;if(r<=0)return;for(const a of A){if(a.away||a.brk||a.iso||a.st===3||a.rep)continue;if(rng()<r&&a.st===2&&rng()<.85){setRep(a);if(rng()<.9)isolate(a)}}};
+ const doReturn=a=>{a.brk=false;a.retT=0;a.away=false;a.vis=true;const m=exits[a.exitM];a.node=m.node;a.x=nodes[m.node][0];a.y=nodes[m.node][1];a.g1=-1;a.g2=-1;a.cur=null;a.q=[];a.qi=0;
+  if(a.st===0&&rng()<.03*P.contagion/45*(vac(a)?.3:1)){infect(a,9,-1,a.x,a.y)}
+  goNow(a,homeBlk(a,S.now))};
+ const sample=()=>{S.series.push({d:S.now/TPD,i:S.nI/N,r:S.nR/N,rep:S.nRep/N})};
+ S.step=()=>{
+  S.now++;const m=S.now%TPD;
+  if(m===0)newDay();
+  if(m===480)testing();
+  if(m%240===0){sample();
+   const i=S.nI/N;if(i>S.peak){S.peak=i;S.peakDay=S.now/TPD}
+   const d=Math.floor(S.now/TPD);
+   if(!S.flags.a&&i>=.05){S.flags.a=1;note('Someone coughed on the library quiet floor. Everyone heard it.')}
+   if(!S.flags.b&&i>=.15){S.flags.b=1;note('Half the lecture hall is watching the recording from bed.')}
+   if(!S.flags.c&&i>=.3){S.flags.c=1;note('The professor sent "please stay home if sick" for the third time.')}
+   if(!S.flags.lag&&S.nRep>=6&&i>=.08&&S.nRep/N<i*.75){S.flags.lag=1;note(`The dashboard says ${Math.round(S.nRep/N*100)}% sick. The real number is ${Math.round(i*100)}%.`)}
+   if(!S.flags.p&&S.peak>=.04&&i<S.peak*.75){S.flags.p=1;note(`That was the peak: ${Math.round(S.peak*100)}% infectious at once, on day ${Math.floor(S.peakDay)}. Dining hall smells like hand sanitizer.`)}}
+  if(S.nI===0&&S.nE===0&&!(S.day<62&&S.start<=62)&&!S.flags.e){S.flags.e=1;S.over=true;sample();note(S.nS>=N-.1*N?`It fizzled out. Only ${N-S.nS} people ever caught it.`:`It burned out on day ${S.day}. ${Math.round((N-S.nS)/N*100)}% of campus caught it.`);return}
+  if(S.now>=DAYS*TPD&&!S.flags.e){S.flags.e=1;S.over=true;sample();note("Semester's over. Everyone goes home and infects their parents.");return}
+  /* agents */
+  gI.fill(0);gN.fill(0);
+  const sus=[],wi=[],ws=[],now=S.now,betaE=T.beta*P.contagion/45*(1-.25*P.wash/100),rainF=S.cal.rain?1.15:1;
+  let anyI=false;
+  for(let k=0;k<N;k++){const a=A[k];
+   if(a.st===1){if(now>=a.tInf){a.st=2;S.nE--;S.nI++}}
+   else if(a.st===2){if(!a.sympt&&!a.asym&&now>=a.tSick){a.sympt=true;onSymptoms(a)}if(now>=a.tEnd)recover(a)}
+   if(a.leave&&now>=a.leaveT&&!a.iso){a.leave=false;a.brk=true;a.retT=0;goNow(a,{s:now,e:Infinity,v:-1,g:-1,g2:-1,w2:0,h:1,y:'exit',node:exits[a.exitM].node})}
+   if(a.brk&&a.retT>0&&now>=a.retT&&a.away)doReturn(a);
+   if(a.away)continue;
+   if(a.walk){walkStep(a);if(a.walk){if(a.st===2)wi.push(a);else if(a.st===0)ws.push(a);continue}}
+   else if(a.q.length>a.qi){if(a.depT<0)computeDep(a);if(now>=a.depT){startWalk(a);if(a.walk){if(a.st===2)wi.push(a);else if(a.st===0)ws.push(a);continue}}}
+   if(a.g1<0)continue;
+   if(a.st===2){anyI=true;const inf=(a.asym?.6:1)*(vac(a)?.7:1),mk=masked(a);
+    const s1=gSet[a.g1];gI[a.g1]+=inf*(mk?1-.5*MASKEF[s1]:1);gN[a.g1]+=1;
+    if(a.g2>=0){const s2=gSet[a.g2];gI[a.g2]+=a.w2*inf*(mk?1-.5*MASKEF[s2]:1);gN[a.g2]+=a.w2}}
+   else{if(a.g1>=0)gN[a.g1]+=1;if(a.g2>=0)gN[a.g2]+=a.w2;if(a.st===0)sus.push(a)}}
+  if(anyI)for(const a of sus){const mk=masked(a),vm=vac(a)?.3:1;let lam=0,bg=a.g1,bl=0;
+   let g=a.g1,s=gSet[g];if(gI[g]>0){const l=betaE*KAPPA[s]*gI[g]*vm*(mk?1-.3*MASKEF[s]:1)/Math.max(gN[g],N0[s])*(CROWD[s]?1+Math.max(0,gN[g]/gCap[g]-.5):1)*(s>=1&&s<=5?rainF:1);lam+=l;bl=l}
+   g=a.g2;if(g>=0&&gI[g]>0){s=gSet[g];const l=a.w2*betaE*KAPPA[s]*gI[g]*vm*(mk?1-.3*MASKEF[s]:1)/Math.max(gN[g],N0[s])*rainF;lam+=l;if(l>bl){bg=g;bl=l}}
+   if(lam>0&&rng()<1-Math.exp(-lam))infect(a,gSet[bg],gV[bg],a.x,a.y)}
+  if(wi.length&&ws.length){const grid=new Map();for(const a of ws){const key=((a.x+100)/3|0)*1024+((a.y+100)/3|0);let l=grid.get(key);if(!l)grid.set(key,l=[]);l.push(a)}
+   for(const i of wi){const cx=(i.x+100)/3|0,cy=(i.y+100)/3|0,inf=(i.asym?.6:1)*(vac(i)?.7:1)*(masked(i)?.5:1);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const l=grid.get((cx+dx)*1024+cy+dy);if(!l)continue;
+     for(const b of l){if(b.st!==0)continue;const ddx=b.x-i.x,ddy=b.y-i.y;if(ddx*ddx+ddy*ddy<9){const lam=betaE*KAPPA[8]*inf*(vac(b)?.3:1)*(masked(b)?.7:1);if(rng()<1-Math.exp(-lam))infect(b,8,-1,b.x,b.y)}}}}}
+   };
+ /* init */
+ const t0=S.now;
+ /* patient zero: three exposed */
+ let seeded=0;while(seeded<3){const a=A[(rng()*N)|0];if(a.st===0){infect(a,0,-1,a.x,a.y);S.nS+=0;S.bySet[0]--;seeded++}}
+ if(S.start>=54&&S.start<=62){for(const a of A)if(rng()<.75){a.brk=true;a.away=true;a.vis=false;a.g1=-1;a.g2=-1;a.cur=null;a.retT=62*TPD+600+rng()*540}}
+ S.hosts=vk.greek.slice(0,4);
+ S.day=S.start;S.cal=calOf(S.day);
+ newDay();
+ note(S.start===0?'Day 0: Patient zero just got back from winter break. They say they feel "fine".':'Patient zero is on campus. They say they feel "fine".');
+ sample();
+ S.counts=()=>({s:S.nS,e:S.nE,i:S.nI,r:S.nR,rep:S.nRep});
+ S.venueCount=vi=>{let n=0,sick=0;for(const a of A)if(!a.walk&&!a.away&&a.cv===vi&&a.g1>=0){n++;if(a.sympt&&a.st===2)sick++}return {n,sick}};
+ return S}
+
+function runHeadless(o){o=o||{};if(!K)throw new Error('campus.json not loaded yet; await campusSim.ready');
+ const pre=PRE.find(p=>p.k===o.preset)||PRE[0],P=Object.assign({},DEF,pre.v,o.params||{});
+ const sd=typeof o.start==='string'?({syllabus:0,rush:7,midterms:35,break:63,after:63,dooley:84,finals:98}[o.start]??pre.start):(o.start??pre.start);
+ const sim=newSim(P,sd,o.seed??1,false),maxD=o.days?sd+o.days:DAYS;
+ while(!sim.over&&sim.now<maxD*TPD)sim.step();
+ const tot=sim.bySet.reduce((a,b)=>a+b,0),bs={};KEYS.forEach((k,i)=>{bs[k]=sim.bySet[i]});
+ return {peak:+(sim.peak*100).toFixed(1),peakDay:Math.floor(sim.peakDay),ever:+((N-sim.nS)/N*100).toFixed(1),peakReported:+(sim.peakRep*100).toFixed(1),bySetting:bs,reactions:sim.reactions,endDay:sim.day}}
+
+let readyRes;const ready=new Promise(r=>{readyRes=r});
+window.campusSim={runHeadless,ready,DEF,PRE,consts:{T,KAPPA,N0},get labels(){return labelsDone}};
+
+/* ================= UI ================= */
+const P=Object.assign({},DEF);let startDay=63,presetIdx=0;
+const ctl=s=>`<label class="ctl" for="s-${s.k}"><span>${s.n}</span><output id="o-${s.k}"></output></label><input type="range" id="s-${s.k}" min="${s.min??0}" max="${s.max??100}" step="1" value="${DEF[s.k]}"><p class="hint" id="h-${s.k}"></p>`;
+for(const [g,id] of [['sci','sci'],['rea','rea'],['fun','fun']])$(id).innerHTML=SL.filter(s=>s.g===g).map(ctl).join('');
+const readS=s=>{const el=$('s-'+s.k);P[s.k]=+el.value;el.style.setProperty('--p',((el.value-el.min)/(el.max-el.min)*100)+'%');$('o-'+s.k).textContent=s.never&&P[s.k]>=s.never?'never':P[s.k]+s.u;$('h-'+s.k).textContent=s.h(P[s.k])};
+SL.forEach(s=>{readS(s);$('s-'+s.k).addEventListener('input',()=>{readS(s);markPreset(-1)})});
+$('starts').innerHTML=STARTS.map((s,i)=>`<button data-d="${s.d}" aria-pressed="${s.d===63}">${s.n}</button>`).join('');
+$('presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}" aria-pressed="${i===0}">${p.n}<small>${p.d}</small></button>`).join('');
+const markPreset=i=>{presetIdx=i;document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===i)))};
+const markStart=d=>{startDay=d;document.querySelectorAll('#starts button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.d===d)))};
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.p];SL.forEach(s=>{$('s-'+s.k).value=p.v[s.k]??DEF[s.k];readS(s)});markPreset(+b.dataset.p);markStart(p.start);reset()});
+$('starts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;markStart(+b.dataset.d);reset()});
+$('speed').innerHTML=[1,4,16,64].map(s=>`<button data-s="${s}" aria-pressed="${s===4}">${s}×</button>`).join('');
+let speed=4,running=true,sim=null,ghost=null,newsShown=0;
+const pct=v=>Math.round(v*100)+'%';
+/* chips */
+const CH=['masks','online','takeout','beds','pollen','rain','event'];
+$('chips').innerHTML=CH.map(k=>`<span class="chip" id="c-${k}"></span>`).join('');
+const chip=(k,on,t)=>{const el=$('c-'+k);el.className='chip'+(on?' on':'');el.textContent=t};
+/* news */
+function drain(){while(newsShown<sim.news.length){const n=sim.news[newsShown++];const li=document.createElement('li');li.textContent=`Day ${n.d}: ${n.t}`;$('log').prepend(li);$('news').textContent=`Day ${n.d}: ${n.t}`;while($('log').children.length>14)$('log').lastChild.remove()}}
+function reset(){
+ if(sim&&sim.series.length>8)ghost=sim.series.map(p=>[p.d,p.i]);
+ $('log').innerHTML='';newsShown=0;
+ sim=newSim(P,startDay,(Math.random()*1e9)|0,true);drain();running=true;$('pp').textContent='Pause';stats();drawChart();drawBars()}
+
+/* colours + map */
+const cv=$('map'),g=cv.getContext('2d'),probe=$('probe');
+const CN=['ink','bg','sus','sick','rec','lawn','lawn2','grass','wood','pitch','water','road','roadEdge','tree','treeHi','shade','stone','marble','warm','rose','pk','stoneEdge','path','roof','ridge','night','pollen'];
+probe.innerHTML=CN.map(n=>`<span data-c="${n}" style="color:var(--${n})"></span>`).join('');
+let C={},Cs='';
+const colors=()=>{const o={};for(const s of probe.children)o[s.dataset.c]=getComputedStyle(s).color;const j=JSON.stringify(o);const ch=j!==Cs;C=o;Cs=j;return ch};
+let base=null,SC_=1,CW=0,CH_=0,labelsDone=[];
+const LABELS=[['Woodruff Library','Robert W. Woodruff Library'],['Student Center','Emory Student Center'],['Cox Hall','Cox Hall'],['WoodPEC','Woodruff Physical Education Center'],['McDonough Field','McDonough Field'],['Eagle Row',null],['The Quad','Quadrangle'],['Asbury Circle','Asbury Circle'],['Emory Hospital','Emory University Hospital'],['Goizueta','Goizueta Business School Building'],['Math & Science','Mathematics and Science Center']];
+function buildBase(){
+ if(!K||!CW)return;const d=devicePixelRatio||1;base=document.createElement('canvas');base.width=cv.width;base.height=cv.height;const b=base.getContext('2d');b.setTransform(d,0,0,d,0,0);
+ const D=K.D,s=SC_,P2=(ring,close)=>{b.beginPath();ring.forEach((p,i)=>i?b.lineTo(p[0]*s,p[1]*s):b.moveTo(p[0]*s,p[1]*s));if(close)b.closePath()};
+ b.fillStyle=C.lawn;b.fillRect(0,0,CW,CH_);
+ const gc={grass:C.grass,park:C.grass,garden:C.lawn2,wood:C.wood,pitch:C.pitch,water:C.water};
+ for(const k of ['grass','park','garden','pitch','wood','water'])for(const gr of D.green)if(gr.k===k){P2(gr.p,1);b.fillStyle=gc[k];b.fill();if(k==='pitch'){b.strokeStyle=C.lawn2;b.lineWidth=1;b.stroke()}}
+ b.lineCap='round';b.lineJoin='round';
+ for(const pass of [0,1])for(const rd of D.roads){const mj=rd.k==='major';P2(rd.p,0);b.strokeStyle=pass?C.road:C.roadEdge;b.lineWidth=(mj?8:5)*s+(pass?0:1.6);b.stroke()}
+ for(const pass of [0,1]){b.strokeStyle=pass?C.path:C.stoneEdge;b.lineWidth=Math.max(1.4,2.2*s)+(pass?0:1.4);b.beginPath();
+  for(const e of D.graph.edges){if(e[3])continue;const p=K.nodes[e[0]],q=K.nodes[e[1]];b.moveTo(p[0]*s,p[1]*s);b.lineTo(q[0]*s,q[1]*s)}b.stroke()}
+ for(const t of K.trees){const x=t.x*s,y=t.y*s,r=t.r*s;b.fillStyle=C.shade;b.beginPath();b.arc(x+r*.25,y+r*.3,r,0,7);b.fill();b.fillStyle=C.tree;b.beginPath();b.arc(x,y,r,0,7);b.fill();b.fillStyle=C.treeHi;b.beginPath();b.arc(x-r*.3,y-r*.3,r*.5,0,7);b.fill()}
+ const fillOf={dorm:C.roof,greek:C.rose,library:C.marble,class:C.marble,dining:C.warm,gym:C.warm,parking:C.pk,health:C.stone,other:C.stone};
+ const sh=Math.max(2,Math.min(3,3*s/.8));
+ b.fillStyle=C.shade;b.globalAlpha=.4;for(const bl of D.buildings){b.save();b.translate(sh,-sh*.8);P2(bl.p,1);b.fill();b.restore()}b.globalAlpha=1;
+ for(const bl of D.buildings){P2(bl.p,1);b.fillStyle=fillOf[bl.k]||C.stone;b.fill();b.strokeStyle=bl.k==='dorm'?C.ridge:C.stoneEdge;b.lineWidth=1;b.stroke()}
+ /* labels: placed once with collision avoidance, drawn each frame after the dots */
+ const small=CW<600,placed=[];b.font='700 13px "Instrument Sans",system-ui,sans-serif';
+ const items=[];
+ for(const [t,full] of LABELS){let c=null;if(full===null){const gv=K.vk.greek.filter(i=>K.V[i].full!=='Sorority Complex');if(gv.length){c=[0,0];for(const i of gv){c[0]+=K.V[i].c[0];c[1]+=K.V[i].c[1]}c[0]/=gv.length;c[1]/=gv.length}}else{const vi=K.vn[full];if(vi!==undefined)c=K.V[vi].c}
+  if(c)items.push([[t],c[0]*s,c[1]*s])}
+ if(!small)for(const i of K.vk.dorm){const v=K.V[i],n=v.n.replace(' Hall','');items.push([n==='Hamilton Holmes'?[n,'Ham. Holmes']:[n],v.c[0]*s,v.c[1]*s])}
+ labelsDone=[];
+ for(const [alts,x0,y0] of items){let done=false;
+  for(const t of alts){if(done)break;const w=b.measureText(t).width+8,h=17;
+   for(const [dx,dy] of [[0,0],[0,-15],[0,15],[w/2+8,0],[-w/2-8,0],[0,-28],[0,28],[w/2+8,-14],[-w/2-8,-14],[w/2+8,14],[-w/2-8,14]]){
+    const x=Math.max(w/2+2,Math.min(CW-w/2-2,x0+dx)),y=Math.max(10,Math.min(CH_-10,y0+dy)),r=[x-w/2,y-h/2,x+w/2,y+h/2];
+    if(placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]))continue;
+    placed.push(r);labelsDone.push([t,x,y]);done=true;break}}}
+ /* edge markers */
+ b.font='700 13px "Instrument Sans",system-ui,sans-serif';b.textBaseline='middle';b.textAlign='center';
+ const mk=D.edges,mw=Math.min(190,CW*.46);
+ const wrap=(t)=>{const words=t.split(' '),lines=[];let l='';for(const w of words){if(l&&b.measureText(l+' '+w).width>mw){lines.push(l);l=w}else l=l?l+' '+w:w}lines.push(l);return lines};
+ const tri=(x,y,dx,dy)=>{b.save();b.translate(x,y);b.rotate(Math.atan2(dy,dx));b.beginPath();b.moveTo(8,0);b.lineTo(-5,-6);b.lineTo(-5,6);b.closePath();b.fillStyle=C.ink;b.strokeStyle=C.bg;b.lineWidth=2;b.stroke();b.fill();b.restore()};
+ const txt=(lines,x,y,al)=>{b.textAlign=al;lines.forEach((l,i)=>{const yy=y+i*16;b.lineWidth=4;b.strokeStyle=C.bg;b.strokeText(l,x,yy);b.fillStyle=C.ink;b.fillText(l,x,yy)})};
+ const sx=x=>Math.max(14,Math.min(CW-14,x*s));
+ let m=mk[0];tri(sx(m.anchor[0]),12,0,-1);txt([m.n.replace(/ [↑↗↙]/,'')],sx(m.anchor[0])-14,13,'right');
+ m=mk[1];tri(CW-14,14,1,-1);txt(wrap(m.n.replace(/ [↑↗↙]/,'')),CW-8,34,'right');
+ m=mk[2];tri(14,CH_-14,-1,1);txt(wrap(m.n.replace(/ [↑↗↙]/,'')).reverse(),8,CH_-36,'left')
+}
+const fitMap=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);CW=r.width;CH_=r.height;if(K){SC_=CW/K.W}colors();buildBase()};
+new ResizeObserver(fitMap).observe(cv);
+let hover=null;
+function frame(){
+ if(sim){
+  if(running&&!sim.over)for(let i=0;i<speed&&!sim.over;i++)sim.step();
+  if(sim.over&&running){running=false;$('pp').textContent='Run again'}
+  drain();if(cf++%30===0&&colors())buildBase();drawMap();if(cf%6===0)stats();if(cf%12===0||sim.over&&cf%6===0){drawChart();drawBars()}}
+ requestAnimationFrame(frame)}
+let cf=0;
+function drawMap(){
+ if(!base||!K)return;const d=devicePixelRatio||1,s=SC_;g.setTransform(1,0,0,1,0,0);g.drawImage(base,0,0);g.setTransform(d,0,0,d,0,0);
+ const hr=(sim.now%TPD)/60,night=hr>=20?Math.min(1,(hr-20)/2):hr<6?1:hr<8?1-(hr-6)/2:0;
+ if(night){g.globalAlpha=.4*night;g.fillStyle=C.night;g.fillRect(0,0,CW,CH_);g.globalAlpha=1}
+ const cal=sim.cal;
+ if(cal.pol){g.globalAlpha=.16;g.fillStyle=C.pollen;g.fillRect(0,0,CW,CH_);g.globalAlpha=1}
+ if(cal.rain){g.globalAlpha=.1;g.fillStyle=C.night;g.fillRect(0,0,CW,CH_);g.globalAlpha=1}
+ /* party glow */
+ const pm=sim.now%TPD,partyOn=pm>=1320||pm<120;
+ if(partyOn&&(sim.cal.dow>=3&&sim.cal.dow<=5||sim.cal.dow===6&&pm<120)&&P.party>0||(cal.rush&&pm>=1140&&pm<1290)){
+  g.fillStyle=C.sick;for(const vi of K.vk.greek){const v=K.V[vi];if(v.b===null)continue;const bl=K.D.buildings[v.b];g.globalAlpha=(.25+.15*Math.sin(sim.now*.5+vi))*Math.max(.3,P.party/100);g.beginPath();bl.p.forEach((p,i)=>i?g.lineTo(p[0]*s,p[1]*s):g.moveTo(p[0]*s,p[1]*s));g.closePath();g.fill()}g.globalAlpha=1}
+ /* flashes */
+ const f=sim.flashes;for(let i=f.length-1;i>=0;i--){const age=(sim.now-f[i].t)/Math.max(speed,1)/60;if(age>1||sim.now<f[i].t){if(age>1)f.splice(i,1);continue}g.globalAlpha=1-age;g.strokeStyle=C.sick;g.lineWidth=2;g.beginPath();g.arc(f[i].x*s,f[i].y*s,(3+age*10)*Math.max(1,s*1.3),0,7);g.stroke()}g.globalAlpha=1;
+ /* agents */
+ const r=Math.max(2.1,2.6*s),A=sim.A,vaxF=P.vax/100;
+ const cats=[[],[],[],[]];
+ for(const a of A){if(!a.vis)continue;if(a.st===3)cats[2].push(a);else if(a.st===2&&a.sympt)cats[3].push(a);else if(a.vr<vaxF)cats[1].push(a);else cats[0].push(a)}
+ g.fillStyle=C.sus;g.beginPath();for(const a of cats[0]){g.moveTo(a.x*s+r,a.y*s);g.arc(a.x*s,a.y*s,r,0,7)}g.fill();
+ g.fillStyle=C.stone;g.strokeStyle=C.sus;g.lineWidth=1.6;g.beginPath();for(const a of cats[1]){g.moveTo(a.x*s+r,a.y*s);g.arc(a.x*s,a.y*s,r*.9,0,7)}g.fill();g.stroke();
+ g.fillStyle=C.rec;g.beginPath();for(const a of cats[2]){g.moveTo(a.x*s+r,a.y*s);g.arc(a.x*s,a.y*s,r,0,7)}g.fill();
+ g.fillStyle=C.sick;g.beginPath();for(const a of cats[3]){g.moveTo(a.x*s+r,a.y*s);g.arc(a.x*s,a.y*s,r*1.15,0,7)}g.fill();
+ g.globalAlpha=.25;g.beginPath();for(const a of cats[3]){g.moveTo(a.x*s+r*2.6,a.y*s);g.arc(a.x*s,a.y*s,r*2.6,0,7)}g.fill();g.globalAlpha=1;
+ g.font='700 13px "Instrument Sans",system-ui,sans-serif';g.textBaseline='middle';g.textAlign='center';g.lineJoin='round';for(const [t,x,y] of labelsDone){g.lineWidth=4;g.strokeStyle=C.bg;g.strokeText(t,x,y);g.fillStyle=C.ink;g.fillText(t,x,y)}
+ if(hover){g.strokeStyle=C.ink;g.lineWidth=2;g.beginPath();hover.p.forEach((p,i)=>i?g.lineTo(p[0]*s,p[1]*s):g.moveTo(p[0]*s,p[1]*s));g.closePath();g.stroke()}
+}
+/* tooltip */
+const tip=$('tip');
+function hit(mx,my){const x=mx/SC_,y=my/SC_;let best=null;
+ for(const v of K.V){if(v.kind==='outdoor')continue;if(v.b!==null){const b=K.D.buildings[v.b];if(pip(x,y,b.p)){best={v,b,p:b.p};break}}}
+ if(!best)for(const b of K.D.buildings)if(pip(x,y,b.p)){best={v:null,b,p:b.p};break}
+ if(!best)for(const v of K.V){if(v.kind!=='outdoor')continue;if(v.p?pip(x,y,v.p):Math.hypot(x-v.c[0],y-v.c[1])<26){best={v,b:null,p:v.p||null};break}}
+ return best}
+function showTip(e){if(!K||!sim)return;const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,h=hit(mx,my);
+ if(!h){tip.hidden=true;hover=null;return}
+ hover=h.p?{p:h.p}:null;tip.replaceChildren();const b=document.createElement('b');b.textContent=h.v?h.v.full:(h.b.n||'Campus building');tip.appendChild(b);
+ const t=document.createElement('span');
+ if(h.v&&h.v.kind!=='health'){const c=sim.venueCount(h.v.id);t.textContent=`${c.n} inside, ${c.sick} sick. ${sim.vinf[h.v.id]} infections here this run.`}
+ else if(h.v)t.textContent='Hospital area. Students do not visit in this model.';
+ else t.textContent='Nobody here on a schedule.';
+ tip.appendChild(t);tip.hidden=false;const tw=tip.offsetWidth;tip.style.left=Math.max(4,Math.min(r.width-tw-4,mx+12))+'px';tip.style.top=Math.max(4,Math.min(r.height-tip.offsetHeight-4,my+12))+'px'}
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')showTip(e)});
+cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')showTip(e)});
+cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){tip.hidden=true;hover=null}});
+/* figures */
+const hm=m=>{const h=Math.floor(m/60);return (h%12||12)+(h<12?' am':' pm')};
+function stats(){const c=sim.counts(),m=sim.now%TPD,d=Math.floor(sim.now/TPD),cal=sim.cal;
+ const wxt=(cal.rain?'rain':cal.pol?'pollen haze':['sunny','clear','partly cloudy'][d%3])+', '+tempOf(d)+'°F';
+ $('st-sick').textContent=pct(c.i/N);$('st-rep').textContent=pct(c.rep/N);
+ $('st-day').textContent='Week '+(Math.floor(d/7)+1);$('st-time').textContent=`${WD[d%7]}, ${hm(m)}, ${wxt}`;
+ $('st-peak').textContent=pct(sim.peak);$('st-peakd').textContent=sim.peak>.005?'peak, day '+Math.floor(sim.peakDay):'peak so far';
+ $('st-ever').textContent=pct((N-c.s)/N);
+ $('sl-sick').textContent=pct(c.i/N);$('sl-rep').textContent=pct(c.rep/N);$('sl-day').textContent=`Day ${d}, ${hm(m)}`;
+ chip('masks',sim.panic||sim.mask>P.masks/100+.05,'Masks up '+Math.round(sim.mask*100)+'%');
+ chip('online',sim.online,'Classes on Zoom');chip('takeout',sim.takeout,'Takeout only');
+ chip('beds',sim.beds>0,`Isolation housing ${sim.beds}/${P.beds}`);
+ chip('pollen',cal.pol,'Pollen season');chip('rain',cal.rain,'Raining');
+ const en=sim.eventName();chip('event',!!en,en||'Regular week')}
+/* chart */
+const svg=$('chart');
+function drawChart(){
+ if(!sim)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const ser=sim.series,narrow=W<520,m={l:42,r:narrow?10:16,t:narrow?8:40,b:28},pw=W-m.l-m.r,ph=H-m.t-m.b;
+ let mx=.25;for(const p of ser)mx=Math.max(mx,p.i+p.r);if(ghost)for(const q of ghost)mx=Math.max(mx,q[1]);
+ const ymax=1;
+ const X=d=>m.l+d/DAYS*pw,Y=v=>m.t+(1-v/ymax)*ph;
+ let o='';
+ BANDS.forEach((b,i)=>{const x0=X(b.a),x1=X(b.b+1);o+=`<rect x="${x0.toFixed(1)}" y="${m.t}" width="${(x1-x0).toFixed(1)}" height="${ph}" fill="${i%2?'var(--band)':'var(--band2)'}"/>`;
+  if(!narrow)o+=`<text class="bl" x="${((x0+x1)/2).toFixed(1)}" y="${i%2?m.t-20:m.t-6}" text-anchor="middle">${b.s}</text>`});
+ const ticks=[0,.25,.5,.75,1];
+ ticks.forEach(v=>{o+=`<line x1="${m.l}" x2="${m.l+pw}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end">${Math.round(v*100)}%</text>`});
+ for(let w=0;w<16;w+=narrow?2:1)o+=`<text x="${(X(w*7)+(narrow?0:pw/DAYS*3.5)).toFixed(1)}" y="${H-8}" text-anchor="middle">${w===0?'Wk 1':w+1}</text>`;
+ if(ser.length>1){const pts=f=>ser.map(p=>X(p.d).toFixed(1)+','+Y(f(p)).toFixed(1)).join('L');
+  const rev=f=>ser.slice().reverse().map(p=>X(p.d).toFixed(1)+','+Y(f(p)).toFixed(1)).join('L');
+  o+=`<path d="M${pts(p=>p.i)}L${rev(p=>0)}Z" fill="var(--sick)"/>`;
+  o+=`<path d="M${pts(p=>p.i+p.r)}L${rev(p=>p.i)}Z" fill="var(--rec)" opacity=".85"/>`;
+  o+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${ser.map(p=>X(p.d).toFixed(1)+','+Y(p.rep).toFixed(1)).join(' ')}"/>`}
+ if(ghost)o+=`<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" points="${ghost.map(([d,i])=>X(d).toFixed(1)+','+Y(i).toFixed(1)).join(' ')}"/>`;
+ const cd=sim.now/TPD;o+=`<line x1="${X(cd).toFixed(1)}" x2="${X(cd).toFixed(1)}" y1="${m.t}" y2="${m.t+ph}" stroke="var(--ink)" stroke-width="2"/><circle cx="${X(cd).toFixed(1)}" cy="${m.t+ph}" r="4" fill="var(--ink)"/>`;
+ svg.innerHTML=o;
+ const last=ser[ser.length-1]||{i:0,rep:0,r:0};
+ $('finding').textContent=sim.flags.e?(N-sim.nS<N*.1?`It fizzled out at ${N-sim.nS} cases`:`Semester over: ${pct((N-sim.nS)/N)} of campus caught it, peak ${pct(sim.peak)} on day ${Math.floor(sim.peakDay)}`):sim.flags.p?`Peaked at ${pct(sim.peak)} infectious on day ${Math.floor(sim.peakDay)}; the dashboard topped out at ${pct(sim.peakRep)}`:last.i>=.02?`Climbing: ${pct(last.i)} infectious, dashboard says ${pct(last.rep)}`:'Patient zero is on campus';
+}
+$('lg').innerHTML='<span><i style="background:var(--sick)"></i>Infectious (true)</span><span><i style="background:var(--rec)"></i>Recovered</span><span><i class="ln"></i>Campus dashboard</span><span><i class="ds"></i>Last run</span>';
+new ResizeObserver(drawChart).observe(svg);
+/* where it spread */
+function drawBars(){if(!sim)return;const box=$('bars'),tot=sim.bySet.reduce((a,b)=>a+b,0),idx=SETN.map((_,i)=>i).filter(i=>i!==9||sim.bySet[9]>0).sort((a,b)=>sim.bySet[b]-sim.bySet[a]),mx=Math.max(1,...sim.bySet);
+ box.replaceChildren();for(const i of idx){const r=document.createElement('div');r.className='bar';const b=document.createElement('b');b.textContent=SETN[i];const s=document.createElement('span');s.textContent=`${sim.bySet[i]} (${tot?Math.round(sim.bySet[i]/tot*100):0}%)`;const bar=document.createElement('div'),f=document.createElement('i');f.style.width=(sim.bySet[i]/mx*100)+'%';bar.appendChild(f);r.append(b,s,bar);box.appendChild(r)}
+ $('spsub').textContent=tot?`${tot} infections so far, by the place it happened.`:'Every infection, by the place it happened.'}
+/* buttons */
+$('pp').addEventListener('click',()=>{if(sim.over){reset();return}running=!running;$('pp').textContent=running?'Pause':'Play'});
+$('rs').addEventListener('click',reset);
+$('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;$('speed').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+/* load */
+fetch('campus.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{
+ prepare(D);$('mapbox').style.aspectRatio=D.size[0]+' / '+D.size[1];$('mapbox').style.setProperty('--ar',D.size[0]/D.size[1]);
+ requestAnimationFrame(()=>{fitMap();reset();requestAnimationFrame(frame)});readyRes(true)}).catch(err=>{
+ const e=$('err');e.hidden=false;e.textContent="Couldn't load the campus map (campus.json). Serve this folder over http, for example with python -m http.server, and reload.";cv.hidden=true;$('pp').disabled=true;$('rs').disabled=true});
+}
+</script>
+</body>
+</html>
